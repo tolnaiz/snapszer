@@ -23,7 +23,9 @@ async fn the_lobby_renders(app: Application) {
         .assert_inertia()
         .component("Lobby")
         .has("nickname")
-        .has("currentRoom");
+        .has("currentRoom")
+        // Tests broadcast nowhere, so the browser is told to poll instead of opening a websocket...
+        .equals("reverb", Value::Null);
 }
 
 #[laravel::test]

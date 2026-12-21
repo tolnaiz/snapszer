@@ -1,7 +1,8 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import { useConnectionStatus, usePresenceChannel } from '@laravel/echo-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
+import { isRealtime } from '../snapszer/realtime';
 import { Panel, Shell } from '../snapszer/shell';
 import { Table } from '../snapszer/table';
 import type { PlayerView, RoomView, Seat } from '../snapszer/types';
@@ -79,9 +80,37 @@ function Visitor({ nickname, room }: { nickname: string | null; room: RoomView }
     );
 }
 
-function SeatedRoom({ room, you, game }: { room: RoomView; you: Seat; game: PlayerView | null }) {
-    const opponentOnline = useOpponentOnline(room.code, you);
+interface SeatedProps {
+    room: RoomView;
+    you: Seat;
+    game: PlayerView | null;
+}
+
+function SeatedRoom(props: SeatedProps) {
+    return isRealtime() ? <LiveRoom {...props} /> : <PolledRoom {...props} />;
+}
+
+function LiveRoom(props: SeatedProps) {
+    const opponentOnline = useOpponentOnline(props.room.code, props.you);
     const connection = useResyncOnReconnect();
+
+    return <Seated {...props} opponentOnline={opponentOnline} connection={connection} />;
+}
+
+// Without a websocket server, keep both tables in step by asking for our view every two seconds...
+function PolledRoom(props: SeatedProps) {
+    usePoll(2000, { only: ['room', 'game'] });
+
+    return <Seated {...props} opponentOnline={null} connection="connected" />;
+}
+
+function Seated({
+    room,
+    you,
+    game,
+    opponentOnline,
+    connection,
+}: SeatedProps & { opponentOnline: boolean | null; connection: string }) {
     const opponent = room.players[you === 0 ? 1 : 0];
 
     function leave() {
