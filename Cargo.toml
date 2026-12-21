@@ -9,7 +9,12 @@ publish = false
 [lib]
 name = "app"
 
+[workspace]
+members = ["crates/*"]
+default-members = [".", "crates/*"]
+
 [dependencies]
+snapszer-engine = { path = "crates/snapszer-engine" }
 laravel-rust = { version = "0.4", features = ["database-sqlite", "reverb"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }

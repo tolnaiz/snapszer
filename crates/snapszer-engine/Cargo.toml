@@ -1,0 +1,12 @@
+[package]
+name = "snapszer-engine"
+version = "0.1.0"
+edition = "2024"
+description = "Pure Snapszer (Hungarian Schnapsen) rules engine: no I/O, no networking."
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"

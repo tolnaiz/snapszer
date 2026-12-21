@@ -3091,9 +3091,18 @@ dependencies = [
  "rand 0.9.5",
  "serde",
  "serde_json",
+ "snapszer-engine",
  "thiserror",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "snapszer-engine"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
