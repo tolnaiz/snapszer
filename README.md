@@ -63,6 +63,30 @@ See [AGENTS.md](AGENTS.md) for the full map. The parts you touch most often:
 - `src/events/`: events, which broadcast to the browser when they're marked with `#[event(broadcast(...))]`
 - `resources/js/pages/`: Inertia React pages
 
-## Status
+## How a game works
 
-This is just the starter so far. The lobby, rooms and game rules haven't been built yet.
+No accounts. The first visit puts a random player id in the session cookie; your nickname is stored next to it. That cookie is your seat, so reloading the page, losing the connection or coming back later puts you back at the same table.
+
+Rooms live in memory in the web process (`src/game/lobby.rs`), keyed by a 4-letter code. Restarting the server ends all games.
+
+### Routes
+
+| Request | What it does |
+| --- | --- |
+| `GET /` | Lobby: nickname, create a room, join by code |
+| `POST /rooms` `{nickname}` | Create a room, take seat 0, redirect to it |
+| `GET /rooms/{code}` | The room. This URL is the invite link. Props: `room` (status, your seat, nicknames) and `game` (your view only) |
+| `POST /rooms/{code}/players` `{nickname}` | Take the free seat. The second player starts the match |
+| `DELETE /rooms/{code}/players` | Leave. In the waiting room this frees the seat; mid-match it ends the match for both |
+| `POST /rooms/{code}/moves` `{kind, suit?, rank?}` | `kind` is `play_card`, `announce` (marriage, leading its king or queen), `close_talon`, `exchange_trump_jack` or `next_deal` |
+
+### Realtime
+
+- After every change the server broadcasts `RoomUpdated` on `private-rooms.{code}`. The event carries only the room code. The `room` and `game` props are Inertia live props, so each browser reloads them from the server and gets only its own hand.
+- `presence-tables.{code}` lists who is at the table, which drives the opponent's online dot.
+- Moves are plain HTTP requests, so they work even while the websocket is reconnecting; the page reloads its view when the connection comes back.
+
+### The rules engine
+
+The room layer only talks to `Game` in `src/game/engine/mod.rs` (`view(seat)` and `apply(seat, action)`). `src/game/engine/simple.rs` is a placeholder implementation, good enough to play, until the real rules engine replaces it in `engine::new_match()`.
+
