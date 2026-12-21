@@ -3,6 +3,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::events::RoomUpdated;
+use crate::game::computer;
 use crate::game::engine::{Action, Card};
 use crate::game::lobby::{Lobby, normalize_code};
 use crate::game::player;
@@ -32,6 +33,7 @@ pub async fn store(
         invalid!(kind => error.to_string());
     }
     RoomUpdated::notify(&code).await;
+    computer::take_turns(code)?;
 
     Ok(Redirect::back())
 }

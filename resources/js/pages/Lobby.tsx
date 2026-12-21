@@ -17,6 +17,10 @@ export default function Lobby({ nickname, currentRoom }: Props) {
         form.post('/rooms');
     }
 
+    function playComputer() {
+        form.post('/rooms/computer');
+    }
+
     function join() {
         const code = form.data.code.trim().toUpperCase();
         if (code) {
@@ -75,6 +79,15 @@ export default function Lobby({ nickname, currentRoom }: Props) {
                     className="w-full rounded-lg bg-emerald-700 px-4 py-3 text-lg font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
                     Create a room
+                </button>
+
+                <button
+                    type="button"
+                    onClick={playComputer}
+                    disabled={form.processing}
+                    className="-mt-3 w-full rounded-lg border border-emerald-700 px-4 py-3 text-lg font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                >
+                    Play against the computer
                 </button>
 
                 <div className="flex items-center gap-3 text-sm text-stone-500">

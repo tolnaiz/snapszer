@@ -6,6 +6,7 @@
 //! Rules that vary between tables are marked `RULE GUESS` in the source and
 //! listed in `README.md`.
 
+pub mod bot;
 pub mod card;
 pub mod deal;
 pub mod game;

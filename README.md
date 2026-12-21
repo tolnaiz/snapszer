@@ -75,6 +75,7 @@ Rooms live in memory in the web process (`src/game/lobby.rs`), keyed by a 4-lett
 | --- | --- |
 | `GET /` | Lobby: nickname, create a room, join by code |
 | `POST /rooms` `{nickname}` | Create a room, take seat 0, redirect to it |
+| `POST /rooms/computer` `{nickname}` | Create a room with the computer in the other seat and start the match |
 | `GET /rooms/{code}` | The room. This URL is the invite link. Props: `room` (status, your seat, nicknames) and `game` (your view only) |
 | `POST /rooms/{code}/players` `{nickname}` | Take the free seat. The second player starts the match |
 | `DELETE /rooms/{code}/players` | Leave. In the waiting room this frees the seat; mid-match it ends the match for both |
@@ -85,6 +86,10 @@ Rooms live in memory in the web process (`src/game/lobby.rs`), keyed by a 4-lett
 - After every change the server broadcasts `RoomUpdated` on `private-rooms.{code}`. The event carries only the room code. The `room` and `game` props are Inertia live props, so each browser reloads them from the server and gets only its own hand.
 - `presence-tables.{code}` lists who is at the table, which drives the opponent's online dot.
 - Moves are plain HTTP requests, so they work even while the websocket is reconnecting; the page reloads its view when the connection comes back.
+
+### Playing against the computer
+
+The computer sits in seat 1 of a normal room. After each of your moves `src/game/computer.rs` plays its turns in the background, with a short pause before each one so you can follow. It picks moves with `snapszer_engine::bot`, which never looks at your hand or the talon. The page also polls while the computer is on turn, so this mode works without a websocket server.
 
 ### The rules engine
 

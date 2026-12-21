@@ -10,6 +10,7 @@ use super::engine::{self, Action, Game, PlayerView, Seat};
 
 const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
 const CODE_LENGTH: usize = 4;
+const COMPUTER_NICKNAME: &str = "Computer";
 // GUESS: a room nobody has touched for two hours is abandoned...
 const IDLE_ROOM_TTL: Duration = Duration::from_secs(2 * 60 * 60);
 
@@ -49,6 +50,7 @@ pub enum RoomStatus {
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct PlayerInfo {
     pub nickname: String,
+    pub is_computer: bool,
 }
 
 /// What one visitor of a room may see. `game` only holds their own hand.
@@ -61,8 +63,29 @@ pub struct RoomView {
 }
 
 struct Player {
-    id: String,
+    /// The visitor in this seat, or `None` for the computer.
+    id: Option<String>,
     nickname: String,
+}
+
+impl Player {
+    fn visitor(id: &str, nickname: &str) -> Self {
+        Player {
+            id: Some(id.into()),
+            nickname: nickname.into(),
+        }
+    }
+
+    fn computer() -> Self {
+        Player {
+            id: None,
+            nickname: COMPUTER_NICKNAME.into(),
+        }
+    }
+
+    fn is_computer(&self) -> bool {
+        self.id.is_none()
+    }
 }
 
 struct Room {
@@ -73,12 +96,39 @@ struct Room {
 }
 
 impl Room {
-    fn seat_of(&self, player_id: &str) -> Option<Seat> {
-        (0..2).find(|&seat| self.players[seat].as_ref().is_some_and(|p| p.id == player_id))
+    fn hosted_by(player_id: &str, nickname: &str) -> Self {
+        Room {
+            players: [Some(Player::visitor(player_id, nickname)), None],
+            status: RoomStatus::Waiting,
+            game: None,
+            touched_at: Instant::now(),
+        }
     }
 
+    fn start_match(&mut self) {
+        self.status = RoomStatus::Playing;
+        self.game = Some(engine::new_match());
+    }
+
+    fn seat_of(&self, player_id: &str) -> Option<Seat> {
+        (0..2).find(|&seat| {
+            self.players[seat]
+                .as_ref()
+                .is_some_and(|p| p.id.as_deref() == Some(player_id))
+        })
+    }
+
+    /// The computer's seat, if it is its turn.
+    fn computer_on_turn(&self) -> Option<Seat> {
+        let seat = (0..2).find(|&seat| self.players[seat].as_ref().is_some_and(Player::is_computer))?;
+        let turn = self.game.as_ref()?.view(seat).turn;
+
+        (self.status == RoomStatus::Playing && turn == Some(seat)).then_some(seat)
+    }
+
+    /// Nobody is left to play, not counting the computer.
     fn is_empty(&self) -> bool {
-        self.players.iter().all(Option::is_none)
+        self.players.iter().flatten().all(Player::is_computer)
     }
 }
 
@@ -89,26 +139,25 @@ pub fn normalize_code(code: &str) -> String {
 impl Lobby {
     /// Opens a room with the player in seat 0, leaving any room they were in.
     pub fn create(&self, player_id: &str, nickname: &str) -> String {
+        self.open(player_id, Room::hosted_by(player_id, nickname))
+    }
+
+    /// Opens a room with the computer in seat 1 and starts the match.
+    pub fn create_against_computer(&self, player_id: &str, nickname: &str) -> String {
+        let mut room = Room::hosted_by(player_id, nickname);
+        room.players[1] = Some(Player::computer());
+        room.start_match();
+
+        self.open(player_id, room)
+    }
+
+    fn open(&self, player_id: &str, room: Room) -> String {
         let mut rooms = self.rooms.lock().unwrap();
         rooms.retain(|_, room| room.touched_at.elapsed() < IDLE_ROOM_TTL);
         leave_all(&mut rooms, player_id);
 
         let code = fresh_code(&rooms);
-        rooms.insert(
-            code.clone(),
-            Room {
-                players: [
-                    Some(Player {
-                        id: player_id.into(),
-                        nickname: nickname.into(),
-                    }),
-                    None,
-                ],
-                status: RoomStatus::Waiting,
-                game: None,
-                touched_at: Instant::now(),
-            },
-        );
+        rooms.insert(code.clone(), room);
 
         code
     }
@@ -130,14 +179,10 @@ impl Lobby {
             .find(|&seat| room.players[seat].is_none())
             .ok_or(LobbyError::RoomFull)?;
 
-        room.players[seat] = Some(Player {
-            id: player_id.into(),
-            nickname: nickname.into(),
-        });
+        room.players[seat] = Some(Player::visitor(player_id, nickname));
         room.touched_at = Instant::now();
         if room.players.iter().all(Option::is_some) {
-            room.status = RoomStatus::Playing;
-            room.game = Some(engine::new_match());
+            room.start_match();
         }
         leave_all_except(&mut rooms, player_id, &code);
 
@@ -178,6 +223,24 @@ impl Lobby {
         Ok(())
     }
 
+    pub fn is_computer_on_turn(&self, code: &str) -> bool {
+        let rooms = self.rooms.lock().unwrap();
+
+        rooms
+            .get(&normalize_code(code))
+            .is_some_and(|room| room.computer_on_turn().is_some())
+    }
+
+    /// Makes one move for the computer, if it is still its turn.
+    pub fn play_computer_move(&self, code: &str) -> Result<(), LobbyError> {
+        let mut rooms = self.rooms.lock().unwrap();
+        let room = rooms.get_mut(&normalize_code(code)).ok_or(LobbyError::RoomNotFound)?;
+        let seat = room.computer_on_turn().ok_or(LobbyError::NotPlaying)?;
+        let game = room.game.as_mut().ok_or(LobbyError::NotPlaying)?;
+
+        game.play_for_computer(seat).map_err(LobbyError::IllegalMove)
+    }
+
     pub fn room(&self, code: &str, player_id: &str) -> Option<RoomView> {
         let rooms = self.rooms.lock().unwrap();
         let code = normalize_code(code);
@@ -190,6 +253,7 @@ impl Lobby {
             players: [0, 1].map(|seat| {
                 room.players[seat].as_ref().map(|p| PlayerInfo {
                     nickname: p.nickname.clone(),
+                    is_computer: p.is_computer(),
                 })
             }),
         })
@@ -345,6 +409,43 @@ mod tests {
     fn leaving_the_waiting_room_closes_it() {
         let lobby = Lobby::default();
         let code = lobby.create("anna", "Anna");
+        lobby.leave(&code, "anna").unwrap();
+
+        assert!(lobby.room(&code, "anna").is_none());
+    }
+
+    #[test]
+    fn the_computer_plays_a_whole_deal() {
+        let lobby = Lobby::default();
+        let code = lobby.create_against_computer("anna", "Anna");
+        let room = lobby.room(&code, "anna").unwrap();
+        assert_eq!(room.status, RoomStatus::Playing);
+        assert!(room.players[1].as_ref().unwrap().is_computer);
+
+        loop {
+            let game = lobby.game(&code, "anna").unwrap();
+            match game.turn {
+                None => break,
+                Some(0) => {
+                    assert!(!lobby.is_computer_on_turn(&code));
+                    lobby.play(&code, "anna", Action::Play(game.legal_cards[0])).unwrap();
+                }
+                Some(_) => {
+                    assert!(lobby.is_computer_on_turn(&code));
+                    lobby.play_computer_move(&code).unwrap();
+                }
+            }
+        }
+
+        assert_eq!(lobby.play_computer_move(&code), Err(LobbyError::NotPlaying));
+    }
+
+    #[test]
+    fn leaving_the_computer_closes_the_room() {
+        let lobby = Lobby::default();
+        let code = lobby.create_against_computer("anna", "Anna");
+        assert_eq!(lobby.join(&code, "bela", "Béla"), Err(LobbyError::RoomFull));
+
         lobby.leave(&code, "anna").unwrap();
 
         assert!(lobby.room(&code, "anna").is_none());

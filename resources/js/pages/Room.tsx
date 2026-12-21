@@ -87,6 +87,10 @@ interface SeatedProps {
 }
 
 function SeatedRoom(props: SeatedProps) {
+    if (props.room.players.some((player) => player?.is_computer)) {
+        return <ComputerRoom {...props} />;
+    }
+
     return isRealtime() ? <LiveRoom {...props} /> : <PolledRoom {...props} />;
 }
 
@@ -95,6 +99,21 @@ function LiveRoom(props: SeatedProps) {
     const connection = useResyncOnReconnect();
 
     return <Seated {...props} opponentOnline={opponentOnline} connection={connection} />;
+}
+
+// The computer can move before the websocket has connected, so ask for its moves while it is on turn...
+function ComputerRoom(props: SeatedProps) {
+    const { start, stop } = usePoll(1000, { only: ['room', 'game'] }, { autoStart: false });
+    const waiting = props.game !== null && props.game.turn !== null && props.game.turn !== props.you;
+
+    useEffect(() => {
+        if (!waiting) return;
+        start();
+
+        return stop;
+    }, [waiting, start, stop]);
+
+    return <Seated {...props} opponentOnline={null} connection="connected" />;
 }
 
 // Without a websocket server, keep both tables in step by asking for our view every two seconds...
@@ -114,8 +133,11 @@ function Seated({
     const opponent = room.players[you === 0 ? 1 : 0];
 
     function leave() {
-        const question =
-            room.status === 'playing' ? 'Leave the table? This ends the match for both of you.' : 'Leave this room?';
+        const question = opponent?.is_computer
+            ? 'Leave the table? This ends the match.'
+            : room.status === 'playing'
+              ? 'Leave the table? This ends the match for both of you.'
+              : 'Leave this room?';
         if (window.confirm(question)) {
             router.delete(`/rooms/${room.code}/players`);
         }

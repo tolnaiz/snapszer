@@ -57,11 +57,16 @@ export interface PlayerView {
 
 export type RoomStatus = 'waiting' | 'playing' | 'abandoned';
 
+export interface PlayerInfo {
+    nickname: string;
+    is_computer: boolean;
+}
+
 export interface RoomView {
     code: string;
     status: RoomStatus;
     you: Seat | null;
-    players: [{ nickname: string } | null, { nickname: string } | null];
+    players: [PlayerInfo | null, PlayerInfo | null];
 }
 
 export type MoveKind = 'play_card' | 'announce' | 'close_talon' | 'exchange_trump_jack' | 'declare_66' | 'next_deal';

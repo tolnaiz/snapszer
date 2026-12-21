@@ -147,6 +147,8 @@ pub trait Game: Send {
     fn view(&self, seat: Seat) -> PlayerView;
     /// Apply an action for `seat`, or explain why it is not allowed.
     fn apply(&mut self, seat: Seat, action: Action) -> Result<(), String>;
+    /// Let the computer make one move for `seat`, using only what `seat` may see.
+    fn play_for_computer(&mut self, seat: Seat) -> Result<(), String>;
 }
 
 pub fn new_match() -> Box<dyn Game> {

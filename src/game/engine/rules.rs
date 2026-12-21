@@ -127,6 +127,15 @@ impl Game for RulesMatch {
         };
         self.game.apply(seat, action).map(|_| ()).map_err(|e| e.to_string())
     }
+
+    fn play_for_computer(&mut self, seat: Seat) -> Result<(), String> {
+        let seat = seat_to_engine(seat);
+        if self.deal().is_over() || self.deal().turn() != seat {
+            return Err("it is not the computer's turn".into());
+        }
+        let action = engine::bot::choose_action(self.deal(), seat, rand::random());
+        self.game.apply(seat, action).map(|_| ()).map_err(|e| e.to_string())
+    }
 }
 
 fn deal_result(r: engine::DealResult) -> DealResult {

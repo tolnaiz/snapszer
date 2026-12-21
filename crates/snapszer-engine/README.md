@@ -30,6 +30,13 @@ if m.deal().is_over() && m.winner().is_none() { m.next_deal(new_seed)?; }
   the loser has under 33 points, else 1.
 - Match to 7 game points, dealer alternates.
 
+## Computer player
+
+`bot::choose_action(deal, seat, seed)` picks a move for `seat`. It shuffles the
+cards that seat can't see, plays every legal move out on many such deals and
+takes the one that wins the most game points on average. It never uses the
+opponent's real hand or the talon order.
+
 ## Rule guesses (marked `RULE GUESS` in the code)
 
 1. Trump Alsó exchange: only on lead, talon open, at least one face-down card
