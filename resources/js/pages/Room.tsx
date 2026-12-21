@@ -2,7 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useConnectionStatus, usePresenceChannel } from '@laravel/echo-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
-import { Shell } from '../snapszer/shell';
+import { Panel, Shell } from '../snapszer/shell';
 import { Table } from '../snapszer/table';
 import type { PlayerView, RoomView, Seat } from '../snapszer/types';
 
@@ -32,10 +32,10 @@ function Visitor({ nickname, room }: { nickname: string | null; room: RoomView }
     return (
         <Shell>
             <Head title={`Room ${room.code}`} />
-            <h1 className="font-serif text-4xl text-emerald-950">Room {room.code}</h1>
+            <h1 className="font-serif text-4xl text-amber-100">Room {room.code}</h1>
 
             {room.status === 'waiting' ? (
-                <form onSubmit={join} className="mt-6 space-y-4">
+                <form onSubmit={join} className="mt-6 space-y-4 rounded-2xl bg-stone-50 p-6 text-stone-900 shadow-xl">
                     <p className="text-stone-700">
                         {host ? (
                             <>
@@ -69,10 +69,10 @@ function Visitor({ nickname, room }: { nickname: string | null; room: RoomView }
                     </button>
                 </form>
             ) : (
-                <p className="mt-6 text-stone-700">This room already has two players.</p>
+                <p className="mt-6 text-stone-200">This room already has two players.</p>
             )}
 
-            <Link href="/" className="mt-6 inline-block text-emerald-800 underline">
+            <Link href="/" className="mt-6 inline-block text-amber-100 underline">
                 Back to the lobby
             </Link>
         </Shell>
@@ -97,12 +97,12 @@ function SeatedRoom({ room, you, game }: { room: RoomView; you: Seat; game: Play
             <Head title={`Snapszer · ${room.code}`} />
 
             <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <Link href="/" className="font-serif text-2xl text-emerald-950">
+                <Link href="/" className="font-serif text-2xl text-amber-100">
                     Snapszer
                 </Link>
                 <div className="flex items-center gap-3 text-sm">
-                    <span className="rounded bg-stone-200 px-2 py-1 font-mono tracking-widest">{room.code}</span>
-                    <button type="button" onClick={leave} className="text-stone-600 underline hover:text-red-700">
+                    <span className="rounded bg-black/30 px-2 py-1 font-mono tracking-widest">{room.code}</span>
+                    <button type="button" onClick={leave} className="text-stone-200 underline hover:text-red-300">
                         Leave
                     </button>
                 </div>
@@ -119,7 +119,7 @@ function SeatedRoom({ room, you, game }: { room: RoomView; you: Seat; game: Play
             {room.status === 'waiting' && <WaitingRoom code={room.code} />}
 
             {room.status === 'abandoned' && (
-                <div className="rounded-xl bg-white p-8 text-center shadow">
+                <Panel className="mx-auto max-w-md">
                     <p className="text-lg">Your opponent left the table, so the match is over.</p>
                     <Link
                         href="/"
@@ -127,7 +127,7 @@ function SeatedRoom({ room, you, game }: { room: RoomView; you: Seat; game: Play
                     >
                         Back to the lobby
                     </Link>
-                </div>
+                </Panel>
             )}
 
             {room.status === 'playing' && game && (
@@ -153,21 +153,21 @@ function WaitingRoom({ code }: { code: string }) {
     }
 
     return (
-        <div className="rounded-xl bg-white p-8 text-center shadow">
-            <p className="text-stone-600">Waiting for your opponent. Send them this code or link:</p>
+        <Panel className="mx-auto max-w-lg">
+            <p>Waiting for your opponent. Send them this code or link:</p>
             <p className="my-4 font-mono text-5xl tracking-[0.3em] text-emerald-900">{code}</p>
             <div className="mx-auto flex max-w-md gap-2">
                 <input
                     readOnly
                     value={link}
                     aria-label="Invite link"
-                    className="flex-1 rounded-lg border px-3 py-2 text-sm"
+                    className="min-w-0 flex-1 rounded-lg border border-stone-400 bg-white/80 px-3 py-2 text-sm"
                 />
                 <button type="button" onClick={copy} className="rounded-lg bg-emerald-700 px-4 py-2 text-white">
                     {copied ? 'Copied' : 'Copy link'}
                 </button>
             </div>
-        </div>
+        </Panel>
     );
 }
 

@@ -1,42 +1,52 @@
 import type { Card, Rank, Suit } from './types';
 
-// GUESS: Hungarian suit and rank names, with emoji standing in for real card art.
-export const SUITS: Record<Suit, { name: string; symbol: string; color: string }> = {
-    hearts: { name: 'Piros', symbol: '❤️', color: 'text-red-600' },
-    bells: { name: 'Tök', symbol: '🔔', color: 'text-amber-600' },
-    leaves: { name: 'Zöld', symbol: '🍃', color: 'text-green-700' },
-    acorns: { name: 'Makk', symbol: '🌰', color: 'text-amber-900' },
+const images = import.meta.glob<string>('../../images/cards/*.webp', { eager: true, import: 'default' });
+const image = (name: string) => images[`../../images/cards/${name}.webp`];
+
+export const SUITS: Record<Suit, { name: string; file: string }> = {
+    hearts: { name: 'Piros', file: 'piros' },
+    bells: { name: 'Tök', file: 'tok' },
+    leaves: { name: 'Zöld', file: 'zold' },
+    acorns: { name: 'Makk', file: 'makk' },
 };
 
-export const RANKS: Record<Rank, { name: string; short: string; points: number }> = {
-    jack: { name: 'Alsó', short: 'Al', points: 2 },
-    queen: { name: 'Felső', short: 'F', points: 3 },
-    king: { name: 'Király', short: 'K', points: 4 },
-    ten: { name: 'Tízes', short: '10', points: 10 },
-    ace: { name: 'Ász', short: 'Ász', points: 11 },
+export const RANKS: Record<Rank, { name: string; file: string; points: number }> = {
+    jack: { name: 'Alsó', file: 'also', points: 2 },
+    queen: { name: 'Felső', file: 'felso', points: 3 },
+    king: { name: 'Király', file: 'kiraly', points: 4 },
+    ten: { name: 'Tízes', file: '10', points: 10 },
+    ace: { name: 'Ász', file: 'asz', points: 11 },
 };
 
 export const cardName = (card: Card) => `${SUITS[card.suit].name} ${RANKS[card.rank].name.toLowerCase()}`;
+export const cardImage = (card: Card) => image(`${SUITS[card.suit].file}${RANKS[card.rank].file}`);
+export const cardBack = image('hatlap');
+
+export type CardSize = 'sm' | 'md' | 'lg';
+
+// The artwork is 226×379, so heights follow from the widths...
+export const CARD_SIZES: Record<CardSize, string> = {
+    sm: 'w-12 sm:w-14',
+    md: 'w-16 sm:w-24',
+    lg: 'w-16 sm:w-28',
+};
 
 interface CardFaceProps {
     card: Card;
+    size?: CardSize;
     onClick?: () => void;
     playable?: boolean;
     highlighted?: boolean;
-    small?: boolean;
     sideways?: boolean;
 }
 
-export function CardFace({ card, onClick, playable, highlighted, small, sideways }: CardFaceProps) {
-    const suit = SUITS[card.suit];
-    const rank = RANKS[card.rank];
-    const size = small ? 'h-20 w-14 text-xs' : 'h-32 w-22 text-sm';
-    const ring = highlighted
-        ? 'ring-4 ring-amber-400 -translate-y-3'
+export function CardFace({ card, size = 'md', onClick, playable, highlighted, sideways }: CardFaceProps) {
+    const state = highlighted
+        ? '-translate-y-4 ring-4 ring-amber-300'
         : playable
-          ? 'hover:-translate-y-3 hover:ring-2 hover:ring-emerald-400 cursor-pointer'
+          ? 'cursor-pointer hover:-translate-y-4 hover:ring-4 hover:ring-lime-300/80'
           : onClick
-            ? 'opacity-60 cursor-not-allowed'
+            ? 'brightness-75'
             : '';
 
     return (
@@ -46,23 +56,20 @@ export function CardFace({ card, onClick, playable, highlighted, small, sideways
             aria-label={cardName(card)}
             disabled={!onClick || !playable}
             onClick={onClick}
-            className={`relative flex shrink-0 flex-col justify-between rounded-lg border border-stone-300 bg-stone-50 p-1.5 shadow-md transition ${size} ${ring} ${suit.color} ${sideways ? 'rotate-90' : ''} disabled:cursor-default`}
+            className={`block shrink-0 rounded-[7%/4%] shadow-lg shadow-black/40 transition duration-150 ${CARD_SIZES[size]} ${state} ${sideways ? 'rotate-90' : ''} disabled:cursor-default`}
         >
-            <span className="self-start leading-none font-semibold">
-                {rank.short}
-                <br />
-                {suit.symbol}
-            </span>
-            <span className={`self-center ${small ? 'text-xl' : 'text-3xl'}`}>{suit.symbol}</span>
-            <span className="self-end text-[0.65rem] leading-none text-stone-500">{rank.name}</span>
+            <img src={cardImage(card)} alt="" draggable={false} className="block w-full rounded-[7%/4%]" />
         </button>
     );
 }
 
-export function CardBack({ small }: { small?: boolean }) {
+export function CardBack({ size = 'md', className = '' }: { size?: CardSize; className?: string }) {
     return (
-        <div
-            className={`shrink-0 rounded-lg border border-emerald-900 bg-[repeating-linear-gradient(45deg,#065f46_0_6px,#047857_6px_12px)] shadow-md ${small ? 'h-20 w-14' : 'h-32 w-22'}`}
+        <img
+            src={cardBack}
+            alt=""
+            draggable={false}
+            className={`block shrink-0 rounded-[7%/4%] shadow-lg shadow-black/40 ${CARD_SIZES[size]} ${className}`}
         />
     );
 }

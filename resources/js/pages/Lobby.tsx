@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { CardFace } from '../snapszer/cards';
 import { Shell } from '../snapszer/shell';
 
 interface Props {
@@ -29,8 +30,21 @@ export default function Lobby({ nickname, currentRoom }: Props) {
         <Shell>
             <Head title="Snapszer" />
 
-            <h1 className="font-serif text-5xl text-emerald-950">Snapszer</h1>
-            <p className="mt-2 text-stone-600">A two-player Hungarian card game. No account needed, just a nickname.</p>
+            <div className="mb-6 flex justify-center pt-4">
+                <div className="-rotate-12">
+                    <CardFace card={{ suit: 'hearts', rank: 'ace' }} size="md" />
+                </div>
+                <div className="-mx-4 -translate-y-2">
+                    <CardFace card={{ suit: 'leaves', rank: 'king' }} size="md" />
+                </div>
+                <div className="rotate-12">
+                    <CardFace card={{ suit: 'acorns', rank: 'queen' }} size="md" />
+                </div>
+            </div>
+            <h1 className="text-center font-serif text-5xl text-amber-100 drop-shadow">Snapszer</h1>
+            <p className="mt-2 text-center text-stone-200">
+                A two-player Hungarian card game. No account needed, just a nickname.
+            </p>
 
             {currentRoom && (
                 <Link
@@ -41,7 +55,7 @@ export default function Lobby({ nickname, currentRoom }: Props) {
                 </Link>
             )}
 
-            <form onSubmit={create} className="mt-8 space-y-6">
+            <form onSubmit={create} className="mt-6 space-y-6 rounded-2xl bg-stone-50 p-6 text-stone-900 shadow-xl">
                 <label className="block">
                     <span className="text-sm font-medium text-stone-700">Your nickname</span>
                     <input
