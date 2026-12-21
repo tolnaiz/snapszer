@@ -19,8 +19,19 @@ impl RoomUpdated {
     pub async fn notify(code: &str) {
         let event = RoomUpdated { code: code.to_owned() };
 
-        if let Err(error) = laravel::broadcast::event(event).to_others().await {
-            tracing::warn!(%error, code, "could not broadcast a room update");
-        }
+        warn_on_failure(code, laravel::broadcast::event(event).to_others().await);
+    }
+
+    /// Pushes a move the computer made, which nobody's browser knows about yet.
+    pub async fn notify_everyone(code: &str) {
+        let event = RoomUpdated { code: code.to_owned() };
+
+        warn_on_failure(code, laravel::broadcast::event(event).await);
+    }
+}
+
+fn warn_on_failure(code: &str, result: laravel::Result<()>) {
+    if let Err(error) = result {
+        tracing::warn!(%error, code, "could not broadcast a room update");
     }
 }

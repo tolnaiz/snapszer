@@ -97,16 +97,20 @@ pub fn full_deck() -> Vec<Card> {
 /// should pass a seed from a secure source (for example `getrandom`).
 pub fn shuffled_deck(seed: u64) -> Vec<Card> {
     let mut deck = full_deck();
-    let mut state = seed;
-    // Fisher-Yates driven by SplitMix64.
-    for i in (1..deck.len()).rev() {
-        let j = (splitmix64(&mut state) % (i as u64 + 1)) as usize;
-        deck.swap(i, j);
-    }
+    shuffle(&mut deck, seed);
     deck
 }
 
-fn splitmix64(state: &mut u64) -> u64 {
+/// Fisher-Yates driven by SplitMix64.
+pub(crate) fn shuffle(cards: &mut [Card], seed: u64) {
+    let mut state = seed;
+    for i in (1..cards.len()).rev() {
+        let j = (splitmix64(&mut state) % (i as u64 + 1)) as usize;
+        cards.swap(i, j);
+    }
+}
+
+pub(crate) fn splitmix64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     let mut z = *state;
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);

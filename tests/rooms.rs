@@ -202,3 +202,58 @@ async fn leaving_mid_match_ends_it_for_the_opponent(app: Application) {
         .equals("room.status", "abandoned")
         .equals("room.players.0", Value::Null);
 }
+
+#[laravel::test]
+async fn a_visitor_plays_against_the_computer(app: Application) {
+    let anna = app.post("/rooms/computer").form([("nickname", "Anna")]).await;
+    anna.assert_redirect();
+    let room = anna.header("location").unwrap().to_owned();
+
+    app.get(&room)
+        .with_cookies_from(&anna)
+        .await
+        .assert_inertia()
+        .equals("room.status", "playing")
+        .equals("room.you", 0)
+        .equals("room.players.1.is_computer", true)
+        .has_count("game.hand", 5);
+
+    let game = wait_for_turn(&app, &room, &anna).await;
+    let card = &game["hand"][0];
+    app.post(format!("{room}/moves"))
+        .with_cookies_from(&anna)
+        .from(&room)
+        .form([
+            ("kind", "play_card"),
+            ("suit", card["suit"].as_str().unwrap()),
+            ("rank", card["rank"].as_str().unwrap()),
+        ])
+        .await
+        .assert_redirect_back_without_errors();
+
+    let game = wait_for_turn(&app, &room, &anna).await;
+    assert!(!game["last_trick"].is_null());
+}
+
+#[laravel::test]
+async fn playing_the_computer_needs_a_nickname(app: Application) {
+    app.post("/rooms/computer")
+        .from("/")
+        .form([("nickname", "")])
+        .await
+        .assert_redirect_back_with_errors(&["nickname"]);
+}
+
+/// Waits until the computer has moved and returns the visitor's view of the game.
+async fn wait_for_turn(app: &Application, room: &str, visitor: &TestResponse) -> Value {
+    for _ in 0..100 {
+        let page = app.get(room).with_cookies_from(visitor).await;
+        let game = page.assert_inertia().prop("game").cloned().unwrap();
+        if game["turn"] != json!(1) {
+            return game;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+
+    panic!("the computer never moved");
+}

@@ -1,7 +1,7 @@
 //! One deal (hand) of Snapszer: from dealing the cards until someone wins
 //! game points.
 
-use crate::card::{Card, Rank, Suit};
+use crate::card::{Card, Rank, Suit, shuffle};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -127,6 +127,8 @@ pub struct Deal {
     stock: Vec<Card>,
     /// The face-up trump card under the talon, until someone draws it.
     trump_card: Option<Card>,
+    /// Who swapped the trump Alsó, and the card they took for it.
+    exchanged: Option<(Seat, Card)>,
     turn: Seat,
     /// The card led to the current trick, waiting for an answer.
     lead: Option<(Seat, Card)>,
@@ -176,6 +178,7 @@ impl Deal {
             hands,
             stock,
             trump_card: Some(trump_card),
+            exchanged: None,
             turn: forehand,
             lead: None,
             won: [Vec::new(), Vec::new()],
@@ -345,6 +348,34 @@ impl Deal {
         actions
     }
 
+    /// A deal that looks exactly the same to `seat`, with every card they
+    /// can't see (the opponent's hand and the talon) shuffled anew. Cards the
+    /// opponent has shown, by announcing or swapping, stay in their hand.
+    pub fn reshuffled_for(&self, seat: Seat, seed: u64) -> Deal {
+        let opponent = seat.other();
+        let (mut hand, mut hidden): (Vec<Card>, Vec<Card>) = self.hands[opponent.index()]
+            .iter()
+            .partition(|&&card| self.has_shown(opponent, card));
+        let unknown_in_hand = hidden.len();
+        hidden.extend(&self.stock);
+
+        // Start from a fixed order, so the real order can't show through...
+        hand.sort();
+        hidden.sort();
+        shuffle(&mut hidden, seed);
+
+        let mut deal = self.clone();
+        deal.stock = hidden.split_off(unknown_in_hand);
+        hand.extend(hidden);
+        deal.hands[opponent.index()] = hand;
+        deal
+    }
+
+    fn has_shown(&self, seat: Seat, card: Card) -> bool {
+        let announced = matches!(card.rank, Rank::Kiraly | Rank::Felso) && self.marriages.contains(&(seat, card.suit));
+        announced || self.exchanged == Some((seat, card))
+    }
+
     // ---- actions -------------------------------------------------------
 
     pub fn apply(&mut self, seat: Seat, action: Action) -> Result<(), RuleError> {
@@ -376,7 +407,9 @@ impl Deal {
                 let jack = Card::new(self.trump, Rank::Also);
                 let hand = &mut self.hands[seat.index()];
                 let pos = hand.iter().position(|&c| c == jack).unwrap();
-                hand[pos] = self.trump_card.replace(jack).unwrap();
+                let taken = self.trump_card.replace(jack).unwrap();
+                hand[pos] = taken;
+                self.exchanged = Some((seat, taken));
                 Ok(())
             }
             Action::CloseTalon => {
