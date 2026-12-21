@@ -11,7 +11,7 @@ interface TableProps {
     game: PlayerView;
     me: string;
     opponent: string;
-    opponentOnline: boolean;
+    opponentOnline: boolean | null;
 }
 
 export function Table({ code, game, me, opponent, opponentOnline }: TableProps) {
@@ -173,7 +173,7 @@ function PlayerBar({
     detail,
 }: {
     name: string;
-    online: boolean;
+    online: boolean | null;
     active: boolean;
     detail: string;
 }) {
@@ -182,12 +182,14 @@ function PlayerBar({
             className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2 ${active ? 'bg-black/45 ring-2 ring-amber-300/70' : 'bg-black/30'}`}
         >
             <div className="flex items-center gap-2">
-                <span
-                    className={`size-2.5 rounded-full ${online ? 'bg-lime-400' : 'bg-stone-400'}`}
-                    title={online ? 'Online' : 'Offline'}
-                />
+                {online !== null && (
+                    <span
+                        className={`size-2.5 rounded-full ${online ? 'bg-lime-400' : 'bg-stone-400'}`}
+                        title={online ? 'Online' : 'Offline'}
+                    />
+                )}
                 <strong>{name}</strong>
-                {!online && <span className="text-sm text-stone-300">(offline, can come back)</span>}
+                {online === false && <span className="text-sm text-stone-300">(offline, can come back)</span>}
             </div>
             <span className="text-sm text-stone-200">{detail}</span>
         </section>
