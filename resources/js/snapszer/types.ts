@@ -52,6 +52,7 @@ export interface PlayerView {
     can_close: boolean;
     can_exchange: boolean;
     can_announce: Suit[];
+    can_declare_66: boolean;
 }
 
 export type RoomStatus = 'waiting' | 'playing' | 'abandoned';
@@ -63,6 +64,6 @@ export interface RoomView {
     players: [{ nickname: string } | null, { nickname: string } | null];
 }
 
-export type MoveKind = 'play_card' | 'announce' | 'close_talon' | 'exchange_trump_jack' | 'next_deal';
+export type MoveKind = 'play_card' | 'announce' | 'close_talon' | 'exchange_trump_jack' | 'declare_66' | 'next_deal';
 
 export const sameCard = (a: Card, b: Card) => a.suit === b.suit && a.rank === b.rank;

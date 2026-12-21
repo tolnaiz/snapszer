@@ -10,7 +10,7 @@ use crate::game::player;
 #[laravel::input]
 #[validate(anyone)]
 pub struct Move {
-    #[validate(required, one_of(["play_card", "announce", "close_talon", "exchange_trump_jack", "next_deal"]))]
+    #[validate(required, one_of(["play_card", "announce", "close_talon", "exchange_trump_jack", "declare_66", "next_deal"]))]
     pub kind: String,
     pub suit: Option<String>,
     pub rank: Option<String>,
@@ -44,6 +44,7 @@ fn action(input: &Move) -> Option<Action> {
         "announce" => card().map(Action::Announce),
         "close_talon" => Some(Action::CloseTalon),
         "exchange_trump_jack" => Some(Action::ExchangeTrumpJack),
+        "declare_66" => Some(Action::Declare66),
         "next_deal" => Some(Action::NextDeal),
         _ => None,
     }

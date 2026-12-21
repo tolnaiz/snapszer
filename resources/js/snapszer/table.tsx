@@ -115,7 +115,7 @@ export function Table({ code, game, me, opponent, opponentOnline }: TableProps) 
                 ))}
             </div>
 
-            {leading && (game.can_announce.length > 0 || game.can_exchange || game.can_close) && (
+            {leading && (
                 <div className="flex flex-wrap justify-center gap-2 text-sm">
                     {game.can_announce.map((suit) => (
                         <ActionButton
@@ -137,6 +137,11 @@ export function Table({ code, game, me, opponent, opponentOnline }: TableProps) 
                     {game.can_close && (
                         <ActionButton disabled={busy} onClick={() => move('close_talon')}>
                             Close the talon
+                        </ActionButton>
+                    )}
+                    {game.can_declare_66 && (
+                        <ActionButton disabled={busy} onClick={() => move('declare_66')}>
+                            Claim 66 ({game.my_points})
                         </ActionButton>
                     )}
                 </div>

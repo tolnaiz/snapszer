@@ -1,12 +1,11 @@
 //! The interface between the room/lobby layer and the Snapszer rules.
 //!
-//! The room layer only talks to a game through the [`Game`] trait. The real
-//! rules engine (built separately) should implement this trait; until then
-//! [`simple::SimpleMatch`] is a placeholder that is good enough to play with.
+//! The room layer only talks to a game through the [`Game`] trait, which
+//! [`rules::RulesMatch`] implements with the `snapszer-engine` crate.
 
 use serde::{Deserialize, Serialize};
 
-pub mod simple;
+pub mod rules;
 
 /// Seat index in a room: 0 or 1.
 pub type Seat = usize;
@@ -69,6 +68,9 @@ pub enum Action {
     CloseTalon,
     /// Swap the trump jack in hand for the face-up trump card.
     ExchangeTrumpJack,
+    /// Claim to have reached 66 card points (only when on lead). A wrong
+    /// claim loses the deal.
+    Declare66,
     /// Start the next deal once a deal is over (or a new match once the match is over).
     NextDeal,
 }
@@ -136,6 +138,7 @@ pub struct PlayerView {
     pub can_close: bool,
     pub can_exchange: bool,
     pub can_announce: Vec<Suit>,
+    pub can_declare_66: bool,
 }
 
 /// A running match between seat 0 and seat 1.
@@ -146,7 +149,6 @@ pub trait Game: Send {
     fn apply(&mut self, seat: Seat, action: Action) -> Result<(), String>;
 }
 
-/// How the room layer creates a new match. Swap this for the real engine.
 pub fn new_match() -> Box<dyn Game> {
-    Box::new(simple::SimpleMatch::new(rand::random_range(0..2)))
+    Box::new(rules::RulesMatch::new(rand::random_range(0..2), rand::random()))
 }
