@@ -1,5 +1,6 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
+import { echo } from '@inertiajs/react/echo';
 import { configureEcho } from '@laravel/echo-react';
 
 // Connects to Reverb using the VITE_REVERB_* values from .env.
@@ -10,6 +11,8 @@ configureEcho({
 
 void createInertiaApp({
     serverHead: true,
+    // Live props reload when the server broadcasts a matching event over Reverb.
+    live: echo(),
     progress: {
         color: '#F53003',
     },
