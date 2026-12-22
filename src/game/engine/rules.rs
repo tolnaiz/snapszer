@@ -143,7 +143,11 @@ fn deal_result(r: engine::DealResult) -> DealResult {
         engine::EndReason::Reached66 { .. } => "reached 66",
         engine::EndReason::FalseClaim { .. } => "won because 66 was claimed too early",
         engine::EndReason::CloserFailed { .. } => "won because the closer did not reach 66",
-        engine::EndReason::LastTrick => "won the last trick",
+        // The loser can hold 66 here without having claimed it.
+        engine::EndReason::LastTrick if r.points.iter().any(|&p| p >= engine::deal::WINNING_POINTS) => {
+            "won the last trick, which decides the deal because nobody claimed 66"
+        }
+        engine::EndReason::LastTrick => "won the last trick, which decides the deal because nobody reached 66",
     };
     DealResult {
         winner: seat_from_engine(r.winner),
@@ -287,5 +291,31 @@ mod tests {
         m.apply(0, Action::NextDeal).unwrap();
         assert_eq!(m.view(0).phase, Phase::Playing);
         assert_eq!(m.view(0).dealer, 1);
+    }
+
+    fn last_trick_reason(points: [u32; 2]) -> String {
+        deal_result(engine::DealResult {
+            winner: engine::Seat::B,
+            game_points: 1,
+            reason: engine::EndReason::LastTrick,
+            points,
+        })
+        .reason
+    }
+
+    #[test]
+    fn last_trick_win_explains_that_nobody_reached_66() {
+        assert_eq!(
+            last_trick_reason([65, 55]),
+            "won the last trick, which decides the deal because nobody reached 66"
+        );
+    }
+
+    #[test]
+    fn last_trick_win_mentions_an_unclaimed_66() {
+        assert_eq!(
+            last_trick_reason([66, 54]),
+            "won the last trick, which decides the deal because nobody claimed 66"
+        );
     }
 }
